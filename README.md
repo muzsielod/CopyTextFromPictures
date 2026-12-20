@@ -30,6 +30,11 @@ Windows restricts its built-in OCR API to desktop apps with package identity, so
 
 The CI package is signed with a temporary self-signed certificate. The included certificate is only for that build; a later build has a different certificate and must be installed with its matching Install.ps1. New packages use a higher MSIX version so Windows can upgrade an existing installation instead of rejecting a different package with the same version.
 
+## Uninstall
+
+- From the app, open **Settings > Uninstall > Open Windows installed apps**, find **Copy Text from Pictures**, and choose **Uninstall**.
+- Or close the app, open the extracted install ZIP folder, and run `Uninstall.ps1`. It removes the app for the current Windows user, then asks for administrator approval only if needed to remove this build's matching certificate from Local Computer > Trusted People. It never removes unrelated certificates.
+
 ## Build locally
 
 Requirements:
