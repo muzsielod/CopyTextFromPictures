@@ -326,7 +326,7 @@ public sealed partial class MainWindow : Window
             // Capture the desktop while the app is still hidden. Restore the
             // main window only after the selected pixels have been copied.
             var png = ScreenCaptureService.CapturePng(selectedRegion.Value);
-            NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwShow);
+            NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwRestore);
             NativeMethods.SetForegroundWindow(_windowHandle);
             mainWindowHidden = false;
 
@@ -359,7 +359,7 @@ public sealed partial class MainWindow : Window
         {
             if (mainWindowHidden)
             {
-                NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwShow);
+                NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwRestore);
                 NativeMethods.SetForegroundWindow(_windowHandle);
             }
 
