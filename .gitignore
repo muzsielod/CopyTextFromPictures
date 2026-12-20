@@ -1,0 +1,14 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Signing material
+*.pfx
+*.p12
+*.snupkg
