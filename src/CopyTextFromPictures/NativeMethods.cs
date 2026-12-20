@@ -28,6 +28,7 @@ internal static class NativeMethods
     internal const int SmYVirtualScreen = 77;
     internal const int SmCxVirtualScreen = 78;
     internal const int SmCyVirtualScreen = 79;
+    internal const int SwHide = 0;
     internal const int SwShow = 5;
     internal const int PsSolid = 0;
     internal const int HollowBrush = 5;
