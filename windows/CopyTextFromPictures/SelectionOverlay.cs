@@ -165,6 +165,7 @@ internal sealed class SelectionOverlay : Form
             return;
 
         _completed = true;
+        _onCancelled();
         Close();
     }
 
