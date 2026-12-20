@@ -4,72 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Copy Text from Pictures">
     <Grid x:Name="RootGrid" Background="{ThemeResource AppBackgroundBrush}" RequestedTheme="Dark">
-        <Grid.Resources>
-            <ResourceDictionary>
-                <ResourceDictionary.ThemeDictionaries>
-                    <ResourceDictionary x:Key="Light">
-                        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F6FA" />
-                        <SolidColorBrush x:Key="HeaderSurfaceBrush" Color="#FFFFFF" />
-                        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FFFFFF" />
-                        <SolidColorBrush x:Key="CardBorderBrush" Color="#E1E7EF" />
-                        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#172333" />
-                        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#65758A" />
-                        <SolidColorBrush x:Key="MutedTextBrush" Color="#758397" />
-                        <SolidColorBrush x:Key="IconTextBrush" Color="#43546A" />
-                        <SolidColorBrush x:Key="AccentBrush" Color="#0067C0" />
-                        <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#EEF5FC" />
-                        <SolidColorBrush x:Key="AccentTextBrush" Color="#005A9E" />
-                        <SolidColorBrush x:Key="PreviewSurfaceBrush" Color="#F7F9FC" />
-                        <SolidColorBrush x:Key="PreviewBorderBrush" Color="#E8EDF3" />
-                        <SolidColorBrush x:Key="KeycapSurfaceBrush" Color="#F0F3F7" />
-                        <SolidColorBrush x:Key="KeycapBorderBrush" Color="#DDE4EC" />
-                        <SolidColorBrush x:Key="KeycapTextBrush" Color="#46566B" />
-                        <SolidColorBrush x:Key="IconSurfaceBrush" Color="#EAF3FC" />
-                        <SolidColorBrush x:Key="FooterTextBrush" Color="#718096" />
-                    </ResourceDictionary>
-                    <ResourceDictionary x:Key="Dark">
-                        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#11151C" />
-                        <SolidColorBrush x:Key="HeaderSurfaceBrush" Color="#1A212B" />
-                        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#1D2632" />
-                        <SolidColorBrush x:Key="CardBorderBrush" Color="#303B49" />
-                        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F2F5F9" />
-                        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#B1BDCC" />
-                        <SolidColorBrush x:Key="MutedTextBrush" Color="#8D9AAF" />
-                        <SolidColorBrush x:Key="IconTextBrush" Color="#B8C6D8" />
-                        <SolidColorBrush x:Key="AccentBrush" Color="#2687E8" />
-                        <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#20364B" />
-                        <SolidColorBrush x:Key="AccentTextBrush" Color="#8BC5FF" />
-                        <SolidColorBrush x:Key="PreviewSurfaceBrush" Color="#151D27" />
-                        <SolidColorBrush x:Key="PreviewBorderBrush" Color="#334252" />
-                        <SolidColorBrush x:Key="KeycapSurfaceBrush" Color="#293442" />
-                        <SolidColorBrush x:Key="KeycapBorderBrush" Color="#3A4858" />
-                        <SolidColorBrush x:Key="KeycapTextBrush" Color="#CDD7E4" />
-                        <SolidColorBrush x:Key="IconSurfaceBrush" Color="#20364B" />
-                        <SolidColorBrush x:Key="FooterTextBrush" Color="#8796AA" />
-                    </ResourceDictionary>
-                    <ResourceDictionary x:Key="Default">
-                        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#11151C" />
-                        <SolidColorBrush x:Key="HeaderSurfaceBrush" Color="#1A212B" />
-                        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#1D2632" />
-                        <SolidColorBrush x:Key="CardBorderBrush" Color="#303B49" />
-                        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F2F5F9" />
-                        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#B1BDCC" />
-                        <SolidColorBrush x:Key="MutedTextBrush" Color="#8D9AAF" />
-                        <SolidColorBrush x:Key="IconTextBrush" Color="#B8C6D8" />
-                        <SolidColorBrush x:Key="AccentBrush" Color="#2687E8" />
-                        <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#20364B" />
-                        <SolidColorBrush x:Key="AccentTextBrush" Color="#8BC5FF" />
-                        <SolidColorBrush x:Key="PreviewSurfaceBrush" Color="#151D27" />
-                        <SolidColorBrush x:Key="PreviewBorderBrush" Color="#334252" />
-                        <SolidColorBrush x:Key="KeycapSurfaceBrush" Color="#293442" />
-                        <SolidColorBrush x:Key="KeycapBorderBrush" Color="#3A4858" />
-                        <SolidColorBrush x:Key="KeycapTextBrush" Color="#CDD7E4" />
-                        <SolidColorBrush x:Key="IconSurfaceBrush" Color="#20364B" />
-                        <SolidColorBrush x:Key="FooterTextBrush" Color="#8796AA" />
-                    </ResourceDictionary>
-                </ResourceDictionary.ThemeDictionaries>
-            </ResourceDictionary>
-        </Grid.Resources>
+
 
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
