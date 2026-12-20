@@ -14,10 +14,12 @@ namespace CopyTextFromPictures;
 public sealed partial class MainWindow : Window
 {
     private const string OcrLanguageSettingKey = "OcrLanguage";
+    private const string ThemeSettingKey = "Theme";
     private readonly GlobalHotkeyService _hotkeyService;
     private readonly IntPtr _windowHandle;
     private readonly List<(string DisplayName, string LanguageTag)> _availableLanguages = new();
     private bool _captureInProgress;
+    private bool _isDarkTheme = true;
     private string _selectedLanguageTag = string.Empty;
     private string _lastRecognizedText = string.Empty;
     private string _availableLanguagesSummary = "Installed OCR languages could not be listed.";
@@ -25,6 +27,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LoadSavedTheme();
+        ApplyTheme();
         Title = "Copy Text from Pictures";
 
         _windowHandle = WindowNative.GetWindowHandle(this);
@@ -85,6 +89,39 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void LoadSavedTheme()
+    {
+        // Dark is the first-launch default. Honor a saved Light selection.
+        try
+        {
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(ThemeSettingKey, out var savedValue))
+                _isDarkTheme = !string.Equals(savedValue?.ToString(), "Light", StringComparison.OrdinalIgnoreCase);
+            else
+                _isDarkTheme = true;
+        }
+        catch
+        {
+            _isDarkTheme = true;
+        }
+    }
+
+    private void ApplyTheme()
+    {
+        RootGrid.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+    }
+
+    private SolidColorBrush CreateSettingsSecondaryBrush() =>
+        new(ColorHelper.FromArgb(255,
+            _isDarkTheme ? (byte)177 : (byte)100,
+            _isDarkTheme ? (byte)189 : (byte)116,
+            _isDarkTheme ? (byte)204 : (byte)138));
+
+    private SolidColorBrush CreateSettingsSeparatorBrush() =>
+        new(ColorHelper.FromArgb(255,
+            _isDarkTheme ? (byte)48 : (byte)226,
+            _isDarkTheme ? (byte)59 : (byte)232,
+            _isDarkTheme ? (byte)73 : (byte)240));
+
     private void OnHotkeyPressed()
     {
         DispatcherQueue.TryEnqueue(async () => await StartCaptureAsync());
@@ -100,8 +137,90 @@ public sealed partial class MainWindow : Window
         var settingsContent = new StackPanel
         {
             Spacing = 10,
-            MinWidth = 360
+            MinWidth = 360,
+            RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light
         };
+
+        var secondaryTextBlocks = new List<TextBlock>();
+        var separatorBorders = new List<Border>();
+        ContentDialog? dialog = null;
+
+        TextBlock CreateSecondaryText(string text, double fontSize, Thickness? margin = null)
+        {
+            var block = new TextBlock
+            {
+                Text = text,
+                FontSize = fontSize,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = CreateSettingsSecondaryBrush()
+            };
+
+            if (margin.HasValue)
+                block.Margin = margin.Value;
+
+            secondaryTextBlocks.Add(block);
+            return block;
+        }
+
+        Border CreateSeparator()
+        {
+            var border = new Border
+            {
+                Height = 1,
+                Background = CreateSettingsSeparatorBrush(),
+                Margin = new Thickness(0, 8, 0, 4)
+            };
+            separatorBorders.Add(border);
+            return border;
+        }
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Appearance",
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+
+        settingsContent.Children.Add(CreateSecondaryText(
+            "Choose how Copy Text from Pictures looks. Dark mode is the default.",
+            13));
+
+        var themeComboBox = new ComboBox
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MinWidth = 320
+        };
+        themeComboBox.Items.Add(new ComboBoxItem { Content = "Dark", Tag = "Dark" });
+        themeComboBox.Items.Add(new ComboBoxItem { Content = "Light", Tag = "Light" });
+        themeComboBox.SelectedIndex = _isDarkTheme ? 0 : 1;
+        themeComboBox.SelectionChanged += (_, _) =>
+        {
+            var selectedTheme = (themeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+            _isDarkTheme = !string.Equals(selectedTheme, "Light", StringComparison.OrdinalIgnoreCase);
+
+            ApplyTheme();
+            settingsContent.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+            if (dialog is not null)
+                dialog.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+
+            foreach (var textBlock in secondaryTextBlocks)
+                textBlock.Foreground = CreateSettingsSecondaryBrush();
+
+            foreach (var border in separatorBorders)
+                border.Background = CreateSettingsSeparatorBrush();
+
+            try
+            {
+                ApplicationData.Current.LocalSettings.Values[ThemeSettingKey] = _isDarkTheme ? "Dark" : "Light";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Could not save appearance setting: {ex.Message}";
+            }
+        };
+        settingsContent.Children.Add(themeComboBox);
+
+        settingsContent.Children.Add(CreateSeparator());
 
         settingsContent.Children.Add(new TextBlock
         {
@@ -110,13 +229,9 @@ public sealed partial class MainWindow : Window
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
         });
 
-        settingsContent.Children.Add(new TextBlock
-        {
-            Text = "Choose which installed Windows OCR language to use. Automatic follows your preferred Windows languages.",
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 13,
-            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
-        });
+        settingsContent.Children.Add(CreateSecondaryText(
+            "Choose which installed Windows OCR language to use. Automatic follows your preferred Windows languages.",
+            13));
 
         var languageComboBox = new ComboBox
         {
@@ -165,13 +280,7 @@ public sealed partial class MainWindow : Window
         };
 
         settingsContent.Children.Add(languageComboBox);
-        settingsContent.Children.Add(new TextBlock
-        {
-            Text = _availableLanguagesSummary,
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 113, 128, 150))
-        });
+        settingsContent.Children.Add(CreateSecondaryText(_availableLanguagesSummary, 12));
 
         var languageSettingsButton = new Button
         {
@@ -182,12 +291,7 @@ public sealed partial class MainWindow : Window
         languageSettingsButton.Click += (_, _) => OpenLanguageSettings();
         settingsContent.Children.Add(languageSettingsButton);
 
-        settingsContent.Children.Add(new Border
-        {
-            Height = 1,
-            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 226, 232, 240)),
-            Margin = new Thickness(0, 8, 0, 4)
-        });
+        settingsContent.Children.Add(CreateSeparator());
 
         settingsContent.Children.Add(new TextBlock
         {
@@ -196,15 +300,11 @@ public sealed partial class MainWindow : Window
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
         });
 
-        settingsContent.Children.Add(new TextBlock
-        {
-            Text = _hotkeyService.IsRegistered
+        settingsContent.Children.Add(CreateSecondaryText(
+            _hotkeyService.IsRegistered
                 ? "Ctrl + Shift + X is registered with Windows and starts a capture from any app."
                 : $"Windows could not register Ctrl + Shift + X (error {_hotkeyService.RegistrationError}: {_hotkeyService.RegistrationErrorMessage}). Another app may already own this shortcut. The New capture button remains available.",
-            FontSize = 13,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
-        });
+            13));
 
         settingsContent.Children.Add(new TextBlock
         {
@@ -214,20 +314,11 @@ public sealed partial class MainWindow : Window
             Margin = new Thickness(0, 8, 0, 0)
         });
 
-        settingsContent.Children.Add(new TextBlock
-        {
-            Text = "Screen captures and OCR processing stay on this PC. Nothing is uploaded.",
-            FontSize = 13,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
-        });
+        settingsContent.Children.Add(CreateSecondaryText(
+            "Screen captures and OCR processing stay on this PC. Nothing is uploaded.",
+            13));
 
-        settingsContent.Children.Add(new Border
-        {
-            Height = 1,
-            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 226, 232, 240)),
-            Margin = new Thickness(0, 8, 0, 4)
-        });
+        settingsContent.Children.Add(CreateSeparator());
 
         settingsContent.Children.Add(new TextBlock
         {
@@ -236,13 +327,9 @@ public sealed partial class MainWindow : Window
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
         });
 
-        settingsContent.Children.Add(new TextBlock
-        {
-            Text = "Remove Copy Text from Pictures from this PC using Windows Installed apps.",
-            FontSize = 13,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
-        });
+        settingsContent.Children.Add(CreateSecondaryText(
+            "Remove Copy Text from Pictures from this PC using Windows Installed apps.",
+            13));
 
         var uninstallButton = new Button
         {
@@ -253,13 +340,14 @@ public sealed partial class MainWindow : Window
         uninstallButton.Click += (_, _) => OpenInstalledAppsSettings();
         settingsContent.Children.Add(uninstallButton);
 
-        var dialog = new ContentDialog
+        dialog = new ContentDialog
         {
             Title = "Settings",
             Content = settingsContent,
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.None,
-            XamlRoot = RootGrid.XamlRoot
+            XamlRoot = RootGrid.XamlRoot,
+            RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light
         };
 
         await dialog.ShowAsync();
