@@ -25,7 +25,7 @@ Windows restricts its built-in OCR API to desktop apps with package identity, so
 
 1. Open the repository's **Actions** tab and download the latest **CopyTextFromPictures-Windows** artifact.
 2. Extract the ZIP.
-3. Run Install.ps1 from PowerShell in the extracted folder. The script trusts the build's included development certificate for the current Windows user and installs the MSIX package.
+3. Run Install.ps1 from PowerShell in the extracted folder. Windows will ask for administrator approval because AppX deployment checks the Local Computer certificate store. The script verifies that the included public certificate matches the MSIX signature, adds that certificate to Local Computer > Trusted People (not Trusted Root), then installs the package.
 4. Launch **Copy Text from Pictures** from the Start menu.
 
 The CI package is signed with a temporary self-signed certificate. The included certificate is only for that build; a later build has a different certificate and must be installed with its matching Install.ps1.
