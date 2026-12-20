@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 
 namespace CopyTextFromPictures;
@@ -5,7 +6,7 @@ namespace CopyTextFromPictures;
 internal sealed class GlobalHotkeyService : IDisposable
 {
     private const int HotkeyId = 0x5142;
-    private const string WindowClassName = "CopyTextFromPictures.HotkeyMessageWindow";
+    private const string WindowClassName = "CopyTextFromPictures.HotkeyWindow";
     private static GlobalHotkeyService? _current;
     private static readonly NativeMethods.WindowProc StaticWindowProc = WindowProcedure;
 
@@ -13,6 +14,10 @@ internal sealed class GlobalHotkeyService : IDisposable
     private bool _disposed;
 
     public bool IsRegistered { get; }
+    public int RegistrationError { get; }
+    public string RegistrationErrorMessage =>
+        RegistrationError == 0 ? "No Windows error was reported." : new Win32Exception(RegistrationError).Message;
+
     public event Action? HotkeyPressed;
 
     public GlobalHotkeyService()
@@ -37,15 +42,23 @@ internal sealed class GlobalHotkeyService : IDisposable
             throw new InvalidOperationException("Could not register the global-shortcut message window.");
         }
 
+        // Use a hidden, ordinary top-level window as the RegisterHotKey target.
+        // This receives WM_HOTKEY directly without relying on a message-only HWND.
         _windowHandle = NativeMethods.CreateWindowEx(
-            0, WindowClassName, string.Empty, 0,
+            NativeMethods.WsExToolWindow,
+            WindowClassName,
+            string.Empty,
+            NativeMethods.WsPopup,
             0, 0, 0, 0,
-            NativeMethods.HwndMessage, IntPtr.Zero, instance, IntPtr.Zero);
+            IntPtr.Zero,
+            IntPtr.Zero,
+            instance,
+            IntPtr.Zero);
 
         if (_windowHandle == IntPtr.Zero)
         {
             _current = null;
-            throw new InvalidOperationException("Could not create the global-shortcut message window.");
+            throw new InvalidOperationException("Could not create the hidden global-shortcut window.");
         }
 
         IsRegistered = NativeMethods.RegisterHotKey(
@@ -53,12 +66,17 @@ internal sealed class GlobalHotkeyService : IDisposable
             HotkeyId,
             NativeMethods.ModControl | NativeMethods.ModShift | NativeMethods.ModNoRepeat,
             NativeMethods.VkX);
+
+        RegistrationError = IsRegistered ? 0 : Marshal.GetLastWin32Error();
     }
 
     private static IntPtr WindowProcedure(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam)
     {
         if (message == NativeMethods.WmHotkey && wParam.ToInt32() == HotkeyId)
+        {
             _current?.HotkeyPressed?.Invoke();
+            return IntPtr.Zero;
+        }
 
         return NativeMethods.DefWindowProc(hWnd, message, wParam, lParam);
     }
