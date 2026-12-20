@@ -221,7 +221,7 @@ public sealed partial class MainWindow : Window
             Title = "Settings",
             Content = settingsContent,
             CloseButtonText = "Done",
-            DefaultButton = ContentDialogButton.Close,
+            DefaultButton = ContentDialogButton.None,
             XamlRoot = RootGrid.XamlRoot
         };
 
