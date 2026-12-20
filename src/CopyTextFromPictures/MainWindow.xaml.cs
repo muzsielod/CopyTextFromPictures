@@ -3,6 +3,7 @@ using Microsoft.UI.Windowing;
 using Windows.Graphics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using System.Diagnostics;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Media.Ocr;
