@@ -1,7 +1,6 @@
 $ErrorActionPreference = "Stop"
 
 Add-Type -AssemblyName System.Drawing
-Add-Type -AssemblyName System.Drawing.Drawing2D
 
 $assetsDirectory = Join-Path $PSScriptRoot "Assets"
 New-Item -ItemType Directory -Path $assetsDirectory -Force | Out-Null
