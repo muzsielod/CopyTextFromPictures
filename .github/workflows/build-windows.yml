@@ -66,6 +66,7 @@ jobs:
           Copy-Item $package.FullName -Destination $artifactDirectory
           Export-Certificate -Cert $certificate -FilePath (Join-Path $artifactDirectory "CopyTextFromPictures.cer") -Type CERT | Out-Null
           Copy-Item "Install.ps1" -Destination $artifactDirectory
+          Copy-Item "Uninstall.ps1" -Destination $artifactDirectory
 
           Compress-Archive -Path (Join-Path $artifactDirectory "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "CopyTextFromPictures-Windows.zip") -Force
 
