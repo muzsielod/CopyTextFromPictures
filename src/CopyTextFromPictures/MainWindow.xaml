@@ -5,7 +5,8 @@
     Title="Copy Text from Pictures">
     <Grid Background="#0B1220">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="32" Spacing="22">
+            <Border Padding="32">
+              <StackPanel Spacing="22">
                 <StackPanel Spacing="6">
                     <TextBlock Text="Copy Text from Pictures" FontSize="30" FontWeight="SemiBold" Foreground="#F8FAFC" />
                     <TextBlock Text="Snip a region. Windows reads it. The text is copied automatically." FontSize="14" Foreground="#AAB6C8" TextWrapping="Wrap" />
@@ -59,7 +60,8 @@
                 </Border>
 
                 <TextBlock Text="Private by design: screenshots are processed locally with Windows OCR. No image or text is uploaded." FontSize="12" Foreground="#8293AB" TextWrapping="Wrap" />
-            </StackPanel>
+              </StackPanel>
+            </Border>
         </ScrollViewer>
     </Grid>
 </Window>
