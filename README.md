@@ -5,7 +5,7 @@ A lightweight Windows snipping tool that extracts text from any visible part of 
 ## How it works
 
 1. Launch **Copy Text from Pictures**.
-2. Press **Ctrl + Shift + X** from any app, or click **Select screen area**.
+2. Press **Ctrl + Shift + X** from any app, or click **New capture**. The app window hides while you select the area and returns after the image has been captured.
 3. Drag a rectangle around the text. Press **Esc** to cancel.
 4. The selected area is captured, read by Windows OCR, and the recognized text is copied to the clipboard. No confirmation dialog is needed.
 
@@ -57,7 +57,7 @@ dotnet build src/CopyTextFromPictures/CopyTextFromPictures.csproj -c Release -p:
 | Start screen selection | Ctrl + Shift + X |
 | Cancel selection | Esc |
 
-If the global shortcut is already registered by another application, the capture button remains available.
+The app registers Ctrl + Shift + X with Windows using a hidden native window. Settings reports the Windows error code and message if another application already owns the shortcut; the capture button remains available.
 
 ## License
 
