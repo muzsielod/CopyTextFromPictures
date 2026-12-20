@@ -6,14 +6,20 @@ using Microsoft.UI.Xaml.Controls;
 using System.Diagnostics;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Media.Ocr;
+using Windows.Storage;
 using WinRT.Interop;
 
 namespace CopyTextFromPictures;
 
 public sealed partial class MainWindow : Window
 {
+    private const string OcrLanguageSettingKey = "OcrLanguage";
     private readonly GlobalHotkeyService _hotkeyService;
+    private readonly List<(string DisplayName, string LanguageTag)> _availableLanguages = new();
     private bool _captureInProgress;
+    private string _selectedLanguageTag = string.Empty;
+    private string _lastRecognizedText = string.Empty;
+    private string _availableLanguagesSummary = "Installed OCR languages could not be listed.";
 
     public MainWindow()
     {
@@ -22,55 +28,55 @@ public sealed partial class MainWindow : Window
 
         var windowHandle = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(windowHandle);
-        AppWindow.GetFromWindowId(windowId).Resize(new SizeInt32(760, 760));
+        AppWindow.GetFromWindowId(windowId).Resize(new SizeInt32(680, 720));
 
-        InitializeLanguageChoices();
+        LoadAvailableLanguages();
+        LoadSavedLanguage();
 
         _hotkeyService = new GlobalHotkeyService();
         _hotkeyService.HotkeyPressed += OnHotkeyPressed;
-        HotkeyStatusText.Text = _hotkeyService.IsRegistered
-            ? "Global shortcut is active: Ctrl + Shift + X"
-            : "Could not register Ctrl + Shift + X (another app may use it). Use the button below.";
-        if (!_hotkeyService.IsRegistered)
-            HotkeyStatusText.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Orange);
 
         Closed += (_, _) => _hotkeyService.Dispose();
     }
 
-    private void InitializeLanguageChoices()
+    private void LoadAvailableLanguages()
     {
-        LanguageComboBox.Items.Clear();
-        LanguageComboBox.Items.Add(new ComboBoxItem
-        {
-            Content = "Automatic (Windows preferred languages)",
-            Tag = string.Empty
-        });
+        _availableLanguages.Clear();
 
         try
         {
-            var installed = OcrEngine.AvailableRecognizerLanguages
-                .OrderBy(language => language.DisplayName)
-                .ToArray();
+            _availableLanguages.AddRange(
+                OcrEngine.AvailableRecognizerLanguages
+                    .OrderBy(language => language.DisplayName)
+                    .Select(language => (language.DisplayName, language.LanguageTag)));
 
-            foreach (var language in installed)
-            {
-                LanguageComboBox.Items.Add(new ComboBoxItem
-                {
-                    Content = $"{language.DisplayName} ({language.LanguageTag})",
-                    Tag = language.LanguageTag
-                });
-            }
-
-            AvailableLanguagesText.Text = installed.Length == 0
+            _availableLanguagesSummary = _availableLanguages.Count == 0
                 ? "No OCR language packs were found. Add a language in Windows Settings, then reopen this app."
-                : $"Installed OCR languages: {string.Join(", ", installed.Select(language => language.LanguageTag))}";
+                : $"Installed OCR languages: {string.Join(", ", _availableLanguages.Select(language => language.LanguageTag))}";
         }
         catch (Exception ex)
         {
-            AvailableLanguagesText.Text = $"Could not list Windows OCR languages: {ex.Message}";
+            _availableLanguagesSummary = $"Could not list Windows OCR languages: {ex.Message}";
+        }
+    }
+
+    private void LoadSavedLanguage()
+    {
+        try
+        {
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(OcrLanguageSettingKey, out var savedValue))
+                _selectedLanguageTag = savedValue?.ToString() ?? string.Empty;
+        }
+        catch
+        {
+            _selectedLanguageTag = string.Empty;
         }
 
-        LanguageComboBox.SelectedIndex = 0;
+        if (_selectedLanguageTag.Length > 0 &&
+            !_availableLanguages.Any(language => language.LanguageTag.Equals(_selectedLanguageTag, StringComparison.OrdinalIgnoreCase)))
+        {
+            _selectedLanguageTag = string.Empty;
+        }
     }
 
     private void OnHotkeyPressed()
@@ -81,6 +87,160 @@ public sealed partial class MainWindow : Window
     private async void CaptureButton_Click(object sender, RoutedEventArgs e)
     {
         await StartCaptureAsync();
+    }
+
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var settingsContent = new StackPanel
+        {
+            Spacing = 10,
+            MinWidth = 360
+        };
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Text recognition",
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Choose which installed Windows OCR language to use. Automatic follows your preferred Windows languages.",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 13,
+            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
+        });
+
+        var languageComboBox = new ComboBox
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MinWidth = 320
+        };
+
+        languageComboBox.Items.Add(new ComboBoxItem
+        {
+            Content = "Automatic (Windows preferred languages)",
+            Tag = string.Empty
+        });
+
+        foreach (var language in _availableLanguages)
+        {
+            languageComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = $"{language.DisplayName} ({language.LanguageTag})",
+                Tag = language.LanguageTag
+            });
+        }
+
+        var selectedIndex = 0;
+        for (var index = 0; index < languageComboBox.Items.Count; index++)
+        {
+            if (languageComboBox.Items[index] is ComboBoxItem item &&
+                string.Equals(item.Tag?.ToString(), _selectedLanguageTag, StringComparison.OrdinalIgnoreCase))
+            {
+                selectedIndex = index;
+                break;
+            }
+        }
+
+        languageComboBox.SelectedIndex = selectedIndex;
+        languageComboBox.SelectionChanged += (_, _) =>
+        {
+            _selectedLanguageTag = (languageComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty;
+            try
+            {
+                ApplicationData.Current.LocalSettings.Values[OcrLanguageSettingKey] = _selectedLanguageTag;
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Could not save OCR language setting: {ex.Message}";
+            }
+        };
+
+        settingsContent.Children.Add(languageComboBox);
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = _availableLanguagesSummary,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 113, 128, 150))
+        });
+
+        var languageSettingsButton = new Button
+        {
+            Content = "Open Windows language settings",
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(12, 8, 12, 8)
+        };
+        languageSettingsButton.Click += (_, _) => OpenLanguageSettings();
+        settingsContent.Children.Add(languageSettingsButton);
+
+        settingsContent.Children.Add(new Border
+        {
+            Height = 1,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 226, 232, 240)),
+            Margin = new Thickness(0, 8, 0, 4)
+        });
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Keyboard shortcut",
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = _hotkeyService.IsRegistered
+                ? "Ctrl + Shift + X is active. You can start a capture from any app."
+                : "Ctrl + Shift + X could not be registered because another app may be using it. The New capture button remains available.",
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
+        });
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Privacy",
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Margin = new Thickness(0, 8, 0, 0)
+        });
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Screen captures and OCR processing stay on this PC. Nothing is uploaded.",
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
+        });
+
+        var dialog = new ContentDialog
+        {
+            Title = "Settings",
+            Content = settingsContent,
+            CloseButtonText = "Done",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = RootGrid.XamlRoot
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    private void OpenLanguageSettings()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:regionlanguage")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Could not open Windows Settings: {ex.Message}";
+        }
     }
 
     private async Task StartCaptureAsync()
@@ -104,8 +264,7 @@ public sealed partial class MainWindow : Window
 
             StatusText.Text = "Reading text…";
             var png = ScreenCaptureService.CapturePng(selectedRegion.Value);
-            var languageTag = (LanguageComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
-            var recognizedText = await OcrService.RecognizePngAsync(png, languageTag);
+            var recognizedText = await OcrService.RecognizePngAsync(png, _selectedLanguageTag);
 
             if (string.IsNullOrWhiteSpace(recognizedText))
             {
@@ -113,12 +272,15 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
+            _lastRecognizedText = recognizedText;
             var dataPackage = new DataPackage();
             dataPackage.SetText(recognizedText);
             Clipboard.SetContent(dataPackage);
             Clipboard.Flush();
 
             PreviewText.Text = recognizedText;
+            CopyTextButton.IsEnabled = true;
+
             var wordCount = recognizedText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
             StatusText.Text = $"Copied {wordCount:N0} words to the clipboard.";
         }
@@ -133,18 +295,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OpenLanguageSettings_Click(object sender, RoutedEventArgs e)
+    private void CopyTextButton_Click(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo("ms-settings:regionlanguage")
-            {
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = $"Could not open Windows Settings: {ex.Message}";
-        }
+        if (string.IsNullOrWhiteSpace(_lastRecognizedText))
+            return;
+
+        var dataPackage = new DataPackage();
+        dataPackage.SetText(_lastRecognizedText);
+        Clipboard.SetContent(dataPackage);
+        Clipboard.Flush();
+        StatusText.Text = "Text copied to the clipboard again.";
     }
 }
