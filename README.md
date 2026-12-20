@@ -11,6 +11,11 @@ A lightweight Windows snipping tool that extracts text from any visible part of 
 
 The latest result is also shown in the app window. The selection overlay covers the full virtual desktop, including multiple monitors and monitors positioned to the left of the primary display.
 
+## Appearance
+
+- Dark mode is enabled by default on first launch.
+- Switch between **Dark** and **Light** in **Settings > Appearance**. Your choice is saved locally and restored on the next launch.
+
 ## OCR and privacy
 
 - Uses the Windows OCR engine and language packs installed on the PC.
