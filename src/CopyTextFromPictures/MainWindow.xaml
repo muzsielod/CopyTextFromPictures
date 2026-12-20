@@ -1,0 +1,65 @@
+<Window
+    x:Class="CopyTextFromPictures.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Copy Text from Pictures">
+    <Grid Background="#0B1220">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="32" Spacing="22">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Copy Text from Pictures" FontSize="30" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                    <TextBlock Text="Snip a region. Windows reads it. The text is copied automatically." FontSize="14" Foreground="#AAB6C8" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border Background="#172338" CornerRadius="14" Padding="22">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Capture" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                        <TextBlock Text="Press the shortcut from any app, then drag around the text you want. Press Esc to cancel." FontSize="13" Foreground="#B7C4D8" TextWrapping="Wrap" />
+                        <Button x:Name="CaptureButton"
+                                Content="Select screen area    Ctrl + Shift + X"
+                                Click="CaptureButton_Click"
+                                HorizontalAlignment="Left"
+                                Padding="18,12"
+                                Background="#2563EB"
+                                Foreground="White"
+                                FontSize="15" />
+                        <TextBlock x:Name="HotkeyStatusText" Text="Registering global shortcut…" FontSize="12" Foreground="#9FB0C8" TextWrapping="Wrap" />
+                        <TextBlock x:Name="StatusText" Text="Ready. Select an area to extract text." FontSize="13" Foreground="#7DD3FC" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <Border Background="#172338" CornerRadius="14" Padding="22">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="OCR language" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                        <TextBlock Text="Automatic uses your preferred Windows languages. You can also choose any installed OCR language pack." FontSize="13" Foreground="#B7C4D8" TextWrapping="Wrap" />
+                        <ComboBox x:Name="LanguageComboBox" Width="390" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="AvailableLanguagesText" FontSize="12" Foreground="#9FB0C8" TextWrapping="Wrap" />
+                        <Button Content="Open Windows language settings"
+                                Click="OpenLanguageSettings_Click"
+                                HorizontalAlignment="Left"
+                                Padding="12,8"
+                                Background="#263650"
+                                Foreground="#E2E8F0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Background="#172338" CornerRadius="14" Padding="22">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Last recognized text" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                        <TextBlock Text="The latest successful capture appears here as well as in your clipboard." FontSize="13" Foreground="#B7C4D8" TextWrapping="Wrap" />
+                        <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto" Background="#0E1728" Padding="12">
+                            <TextBlock x:Name="PreviewText"
+                                       Text="Nothing copied yet."
+                                       Foreground="#E2E8F0"
+                                       FontFamily="Consolas"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Private by design: screenshots are processed locally with Windows OCR. No image or text is uploaded." FontSize="12" Foreground="#8293AB" TextWrapping="Wrap" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>
