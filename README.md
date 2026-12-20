@@ -67,3 +67,8 @@ The app registers Ctrl + Shift + X with Windows using a hidden native window. Se
 ## License
 
 MIT. See LICENSE.
+
+
+### Startup diagnostics
+
+If Windows cannot activate the app, the startup failure dialog records the exception and the log is written to `%LOCALAPPDATA%\\CopyTextFromPictures\\Logs\\startup.log`. Shortcut registration and initial window sizing are optional and cannot prevent the main window from opening.

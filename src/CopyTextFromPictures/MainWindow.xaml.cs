@@ -16,7 +16,8 @@ public sealed partial class MainWindow : Window
 {
     private const string OcrLanguageSettingKey = "OcrLanguage";
     private const string ThemeSettingKey = "Theme";
-    private readonly GlobalHotkeyService _hotkeyService;
+    private readonly GlobalHotkeyService? _hotkeyService;
+    private string _hotkeyInitializationError = string.Empty;
     private readonly IntPtr _windowHandle;
     private readonly List<(string DisplayName, string LanguageTag)> _availableLanguages = new();
     private bool _captureInProgress;
@@ -34,20 +35,45 @@ public sealed partial class MainWindow : Window
 
         _windowHandle = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(_windowHandle);
-        AppWindow.GetFromWindowId(windowId).Resize(new SizeInt32(680, 720));
+
+        // Window sizing is cosmetic. A platform-specific failure must not stop
+        // the application from opening.
+        try
+        {
+            AppWindow.GetFromWindowId(windowId).Resize(new SizeInt32(680, 720));
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Initial window resize failed.", ex);
+        }
 
         LoadAvailableLanguages();
         LoadSavedLanguage();
 
-        _hotkeyService = new GlobalHotkeyService();
-        _hotkeyService.HotkeyPressed += OnHotkeyPressed;
-
-        if (!_hotkeyService.IsRegistered)
+        // Global shortcut registration is optional. The New capture button
+        // must remain usable even when Windows refuses to create/register it.
+        GlobalHotkeyService? hotkeyService = null;
+        try
         {
-            StatusText.Text = $"Ctrl + Shift + X is unavailable (Windows error {_hotkeyService.RegistrationError}: {_hotkeyService.RegistrationErrorMessage}). Another application may already own this shortcut.";
+            hotkeyService = new GlobalHotkeyService();
+            hotkeyService.HotkeyPressed += OnHotkeyPressed;
+        }
+        catch (Exception ex)
+        {
+            _hotkeyInitializationError = ex.Message;
+            StartupDiagnostics.Write("Global shortcut initialization failed.", ex);
         }
 
-        Closed += (_, _) => _hotkeyService.Dispose();
+        _hotkeyService = hotkeyService;
+
+        if (_hotkeyService?.IsRegistered != true)
+        {
+            StatusText.Text = _hotkeyService is null
+                ? $"Ctrl + Shift + X could not be initialized: {_hotkeyInitializationError}. Use New capture instead."
+                : $"Ctrl + Shift + X is unavailable (Windows error {_hotkeyService.RegistrationError}: {_hotkeyService.RegistrationErrorMessage}). Another application may already own this shortcut.";
+        }
+
+        Closed += (_, _) => _hotkeyService?.Dispose();
     }
 
     private void LoadAvailableLanguages()
@@ -108,7 +134,23 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTheme()
     {
-        RootGrid.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+        try
+        {
+            RootGrid.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Requested theme could not be applied; falling back to Light.", ex);
+            _isDarkTheme = false;
+            try
+            {
+                RootGrid.RequestedTheme = ElementTheme.Light;
+            }
+            catch (Exception fallbackException)
+            {
+                StartupDiagnostics.Write("Light theme fallback also failed.", fallbackException);
+            }
+        }
     }
 
     private SolidColorBrush CreateSettingsSecondaryBrush() =>
@@ -302,9 +344,11 @@ public sealed partial class MainWindow : Window
         });
 
         settingsContent.Children.Add(CreateSecondaryText(
-            _hotkeyService.IsRegistered
+            _hotkeyService?.IsRegistered == true
                 ? "Ctrl + Shift + X is registered with Windows and starts a capture from any app."
-                : $"Windows could not register Ctrl + Shift + X (error {_hotkeyService.RegistrationError}: {_hotkeyService.RegistrationErrorMessage}). Another app may already own this shortcut. The New capture button remains available.",
+                : _hotkeyService is null
+                    ? $"The global shortcut could not be initialized: {_hotkeyInitializationError}. The New capture button remains available."
+                    : $"Windows could not register Ctrl + Shift + X (error {_hotkeyService.RegistrationError}: {_hotkeyService.RegistrationErrorMessage}). Another app may already own this shortcut. The New capture button remains available.",
             13));
 
         settingsContent.Children.Add(new TextBlock
