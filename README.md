@@ -1,0 +1,59 @@
+# Copy Text from Pictures
+
+A lightweight Windows snipping tool that extracts text from any visible part of the screen and copies it to the clipboard automatically.
+
+## How it works
+
+1. Launch **Copy Text from Pictures**.
+2. Press **Ctrl + Shift + X** from any app, or click **Select screen area**.
+3. Drag a rectangle around the text. Press **Esc** to cancel.
+4. The selected area is captured, read by Windows OCR, and the recognized text is copied to the clipboard. No confirmation dialog is needed.
+
+The latest result is also shown in the app window. The selection overlay covers the full virtual desktop, including multiple monitors and monitors positioned to the left of the primary display.
+
+## OCR and privacy
+
+- Uses the Windows OCR engine and language packs installed on the PC.
+- OCR is performed locally. Screenshots and recognized text are not uploaded or sent to an external service.
+- Choose **Automatic** to use your preferred Windows languages, or select an installed OCR language in the app.
+- If a language is missing, open **Windows language settings**, add the language and its OCR/basic typing feature, then restart the app.
+- The app only retains the last recognized text in its window and clipboard. The screenshot is held in memory for the OCR operation.
+
+Windows restricts its built-in OCR API to desktop apps with package identity, so this project is distributed as an MSIX app rather than an unpackaged portable executable.
+
+## Install from a GitHub Actions build
+
+1. Open the repository's **Actions** tab and download the latest **CopyTextFromPictures-Windows** artifact.
+2. Extract the ZIP.
+3. Run Install.ps1 from PowerShell in the extracted folder. The script trusts the build's included development certificate for the current Windows user and installs the MSIX package.
+4. Launch **Copy Text from Pictures** from the Start menu.
+
+The CI package is signed with a temporary self-signed certificate. The included certificate is only for that build; a later build has a different certificate and must be installed with its matching Install.ps1.
+
+## Build locally
+
+Requirements:
+
+- Windows 10 version 2004 (build 19041) or later.
+- .NET 10 SDK.
+- Visual Studio 2026 with the Windows App SDK / WinUI tooling and Windows 10/11 SDK.
+
+Open the project file under src/CopyTextFromPictures in Visual Studio and build for **x64**. The project creates an MSIX package. For local command-line builds:
+
+~~~powershell
+dotnet restore src/CopyTextFromPictures/CopyTextFromPictures.csproj
+dotnet build src/CopyTextFromPictures/CopyTextFromPictures.csproj -c Release -p:Platform=x64
+~~~
+
+## Shortcut
+
+| Action | Shortcut |
+| --- | --- |
+| Start screen selection | Ctrl + Shift + X |
+| Cancel selection | Esc |
+
+If the global shortcut is already registered by another application, the capture button remains available.
+
+## License
+
+MIT. See LICENSE.
