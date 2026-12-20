@@ -1,0 +1,78 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore src/CopyTextFromPictures/CopyTextFromPictures.csproj
+
+      - name: Build MSIX
+        shell: pwsh
+        run: dotnet build src/CopyTextFromPictures/CopyTextFromPictures.csproj --configuration Release --no-restore -p:Platform=x64 -p:AppxPackageSigningEnabled=false
+
+      - name: Sign package for sideloading
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter "*.msix" -File -Recurse |
+            Where-Object { $_.FullName -notmatch "\obj\" } |
+            Select-Object -First 1
+
+          if (-not $package) {
+            Get-ChildItem -Path $env:GITHUB_WORKSPACE -Directory
+            throw "MSIX package was not produced by the build."
+          }
+
+          $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=MuzsiElod" -FriendlyName "Copy Text from Pictures CI build" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(2)
+          $passwordText = [guid]::NewGuid().ToString("N")
+          $password = ConvertTo-SecureString -String $passwordText -Force -AsPlainText
+          $pfxPath = Join-Path $env:RUNNER_TEMP "CopyTextFromPictures.pfx"
+          Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $password | Out-Null
+
+          $sdkBin = Join-Path "${env:ProgramFiles(x86)}" "Windows Kits\10\bin"
+          $signTool = Get-ChildItem -Path $sdkBin -Filter "signtool.exe" -File -Recurse |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+
+          if (-not $signTool) {
+            throw "Windows SDK SignTool was not found on the runner."
+          }
+
+          & $signTool.FullName sign /fd SHA256 /f $pfxPath /p $passwordText $package.FullName
+          if ($LASTEXITCODE -ne 0) {
+            throw "MSIX signing failed with exit code $LASTEXITCODE."
+          }
+
+          $artifactDirectory = Join-Path $env:GITHUB_WORKSPACE "release-artifact"
+          New-Item -ItemType Directory -Path $artifactDirectory -Force | Out-Null
+          Copy-Item $package.FullName -Destination $artifactDirectory
+          Export-Certificate -Cert $certificate -FilePath (Join-Path $artifactDirectory "CopyTextFromPictures.cer") -Type CERT | Out-Null
+          Copy-Item "Install.ps1" -Destination $artifactDirectory
+
+          Compress-Archive -Path (Join-Path $artifactDirectory "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "CopyTextFromPictures-Windows.zip") -Force
+
+      - name: Upload installable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CopyTextFromPictures-Windows
+          path: CopyTextFromPictures-Windows.zip
+          if-no-files-found: error
+          retention-days: 30
