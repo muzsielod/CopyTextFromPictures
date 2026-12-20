@@ -216,6 +216,37 @@ public sealed partial class MainWindow : Window
             Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
         });
 
+        settingsContent.Children.Add(new Border
+        {
+            Height = 1,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 226, 232, 240)),
+            Margin = new Thickness(0, 8, 0, 4)
+        });
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Uninstall",
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        });
+
+        settingsContent.Children.Add(new TextBlock
+        {
+            Text = "Remove Copy Text from Pictures from this PC using Windows Installed apps.",
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
+        });
+
+        var uninstallButton = new Button
+        {
+            Content = "Open Windows installed apps",
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(12, 8, 12, 8)
+        };
+        uninstallButton.Click += (_, _) => OpenInstalledAppsSettings();
+        settingsContent.Children.Add(uninstallButton);
+
         var dialog = new ContentDialog
         {
             Title = "Settings",
@@ -226,6 +257,22 @@ public sealed partial class MainWindow : Window
         };
 
         await dialog.ShowAsync();
+    }
+
+    private void OpenInstalledAppsSettings()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:appsfeatures")
+            {
+                UseShellExecute = true
+            });
+            StatusText.Text = "Find Copy Text from Pictures in Installed apps, then choose Uninstall.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Could not open Windows Installed apps: {ex.Message}";
+        }
     }
 
     private void OpenLanguageSettings()
