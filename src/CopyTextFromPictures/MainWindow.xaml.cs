@@ -15,6 +15,7 @@ public sealed partial class MainWindow : Window
 {
     private const string OcrLanguageSettingKey = "OcrLanguage";
     private readonly GlobalHotkeyService _hotkeyService;
+    private readonly IntPtr _windowHandle;
     private readonly List<(string DisplayName, string LanguageTag)> _availableLanguages = new();
     private bool _captureInProgress;
     private string _selectedLanguageTag = string.Empty;
@@ -26,8 +27,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Title = "Copy Text from Pictures";
 
-        var windowHandle = WindowNative.GetWindowHandle(this);
-        var windowId = Win32Interop.GetWindowIdFromWindow(windowHandle);
+        _windowHandle = WindowNative.GetWindowHandle(this);
+        var windowId = Win32Interop.GetWindowIdFromWindow(_windowHandle);
         AppWindow.GetFromWindowId(windowId).Resize(new SizeInt32(680, 720));
 
         LoadAvailableLanguages();
@@ -35,6 +36,11 @@ public sealed partial class MainWindow : Window
 
         _hotkeyService = new GlobalHotkeyService();
         _hotkeyService.HotkeyPressed += OnHotkeyPressed;
+
+        if (!_hotkeyService.IsRegistered)
+        {
+            StatusText.Text = $"Ctrl + Shift + X is unavailable (Windows error {_hotkeyService.RegistrationError}: {_hotkeyService.RegistrationErrorMessage}). Another application may already own this shortcut.";
+        }
 
         Closed += (_, _) => _hotkeyService.Dispose();
     }
@@ -193,8 +199,8 @@ public sealed partial class MainWindow : Window
         settingsContent.Children.Add(new TextBlock
         {
             Text = _hotkeyService.IsRegistered
-                ? "Ctrl + Shift + X is active. You can start a capture from any app."
-                : "Ctrl + Shift + X could not be registered because another app may be using it. The New capture button remains available.",
+                ? "Ctrl + Shift + X is registered with Windows and starts a capture from any app."
+                : $"Windows could not register Ctrl + Shift + X (error {_hotkeyService.RegistrationError}: {_hotkeyService.RegistrationErrorMessage}). Another app may already own this shortcut. The New capture button remains available.",
             FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
             Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(ColorHelper.FromArgb(255, 100, 116, 139))
@@ -297,10 +303,18 @@ public sealed partial class MainWindow : Window
 
         _captureInProgress = true;
         CaptureButton.IsEnabled = false;
+        var mainWindowHidden = false;
 
         try
         {
             StatusText.Text = "Select a screen region. Press Esc to cancel.";
+
+            // Hide the app before the selection overlay is shown so it cannot
+            // obscure or become part of the selected desktop image.
+            NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwHide);
+            mainWindowHidden = true;
+            await Task.Delay(200);
+
             var selectedRegion = await RegionSelectionOverlay.SelectAsync();
 
             if (selectedRegion is null)
@@ -309,8 +323,14 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            StatusText.Text = "Reading text…";
+            // Capture the desktop while the app is still hidden. Restore the
+            // main window only after the selected pixels have been copied.
             var png = ScreenCaptureService.CapturePng(selectedRegion.Value);
+            NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwShow);
+            NativeMethods.SetForegroundWindow(_windowHandle);
+            mainWindowHidden = false;
+
+            StatusText.Text = "Reading text…";
             var recognizedText = await OcrService.RecognizePngAsync(png, _selectedLanguageTag);
 
             if (string.IsNullOrWhiteSpace(recognizedText))
@@ -337,6 +357,12 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            if (mainWindowHidden)
+            {
+                NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwShow);
+                NativeMethods.SetForegroundWindow(_windowHandle);
+            }
+
             _captureInProgress = false;
             CaptureButton.IsEnabled = true;
         }
