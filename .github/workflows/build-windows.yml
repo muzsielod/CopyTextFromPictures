@@ -33,7 +33,7 @@ jobs:
         shell: pwsh
         run: |
           $package = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter "*.msix" -File -Recurse |
-            Where-Object { $_.FullName -notmatch "\obj\" } |
+            Where-Object { $_.FullName -notlike '*\obj\*' } |
             Select-Object -First 1
 
           if (-not $package) {
