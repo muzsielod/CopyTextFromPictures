@@ -17,7 +17,7 @@ internal static class Program
 internal sealed class TrayApplicationContext : ApplicationContext
 {
     private readonly NotifyIcon _trayIcon;
-    private readonly HotkeyWindow _hotkeyWindow;
+    private readonly HotkeyWindow? _hotkeyWindow;
     private readonly ContextMenuStrip _menu;
     private SelectionOverlay? _overlay;
     private bool _exiting;
@@ -38,12 +38,25 @@ internal sealed class TrayApplicationContext : ApplicationContext
         };
         _trayIcon.DoubleClick += (_, _) => BeginCapture();
 
-        _hotkeyWindow = new HotkeyWindow(BeginCapture);
-        _trayIcon.ShowBalloonTip(
-            1800,
-            "Copy Text From Pictures is ready",
-            "Press Ctrl+Shift+X, then drag around text on your screen.",
-            ToolTipIcon.Info);
+        try
+        {
+            _hotkeyWindow = new HotkeyWindow(BeginCapture);
+            _trayIcon.ShowBalloonTip(
+                1800,
+                "Copy Text From Pictures is ready",
+                "Press Ctrl+Shift+X, then drag around text on your screen.",
+                ToolTipIcon.Info);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // Keep the tray-menu capture action available if another app owns this hotkey.
+            _hotkeyWindow = null;
+            _trayIcon.ShowBalloonTip(
+                4000,
+                "Global shortcut unavailable",
+                ex.Message + " You can still start a capture from the tray menu.",
+                ToolTipIcon.Warning);
+        }
     }
 
     private void BeginCapture()
@@ -122,7 +135,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _exiting = true;
         _overlay?.Close();
-        _hotkeyWindow.Dispose();
+        _hotkeyWindow?.Dispose();
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _menu.Dispose();
