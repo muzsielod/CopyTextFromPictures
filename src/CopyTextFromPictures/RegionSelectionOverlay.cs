@@ -31,10 +31,19 @@ internal sealed class RegionSelectionOverlay
         var completion = new TaskCompletionSource<Rectangle?>(
             TaskCreationOptions.RunContinuationsAsynchronously);
 
+        var overlay = new RegionSelectionOverlay(completion);
+        var thread = new Thread(overlay.RunMessageLoop)
+        {
+            IsBackground = true,
+            Name = "Copy Text from Pictures selection overlay"
+        };
+
         try
         {
-            var overlay = new RegionSelectionOverlay(completion);
-            overlay.Show();
+            // Keep the native overlay's message pump independent of the WinUI
+            // dispatcher. Hiding the main window must not suspend mouse input.
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
         }
         catch (Exception ex)
         {
@@ -42,6 +51,47 @@ internal sealed class RegionSelectionOverlay
         }
 
         return completion.Task;
+    }
+
+    private void RunMessageLoop()
+    {
+        try
+        {
+            Show();
+
+            while (true)
+            {
+                var messageResult = NativeMethods.GetMessage(
+                    out var message,
+                    IntPtr.Zero,
+                    0,
+                    0);
+
+                if (messageResult == 0)
+                    break;
+
+                if (messageResult == -1)
+                    throw new System.ComponentModel.Win32Exception(
+                        Marshal.GetLastWin32Error(),
+                        "The screen-selection message loop could not read Windows messages.");
+
+                NativeMethods.TranslateMessage(ref message);
+                NativeMethods.DispatchMessage(ref message);
+            }
+        }
+        catch (Exception ex)
+        {
+            var handle = _windowHandle;
+            _windowHandle = IntPtr.Zero;
+
+            if (_active == this)
+                _active = null;
+
+            if (handle != IntPtr.Zero)
+                NativeMethods.DestroyWindow(handle);
+
+            _completion.TrySetException(ex);
+        }
     }
 
     private void Show()
@@ -252,6 +302,9 @@ internal sealed class RegionSelectionOverlay
             NativeMethods.DestroyWindow(handle);
         }
 
+        // End the dedicated native message pump after the selection window
+        // has been destroyed. The async caller resumes on its own UI dispatcher.
+        NativeMethods.PostQuitMessage(0);
         _completion.TrySetResult(selection);
     }
 }

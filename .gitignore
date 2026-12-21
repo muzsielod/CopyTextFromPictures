@@ -12,3 +12,6 @@ artifacts/
 *.pfx
 *.p12
 *.snupkg
+
+# Generated Windows package icon assets
+src/CopyTextFromPictures/Assets/*.png
