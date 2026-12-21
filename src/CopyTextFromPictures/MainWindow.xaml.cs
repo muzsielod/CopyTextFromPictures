@@ -134,6 +134,12 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTheme()
     {
+        // Do not resolve the root Grid background from its own XAML resources.
+        // That lookup can occur before Grid.Resources has been loaded.
+        RootGrid.Background = new SolidColorBrush(_isDarkTheme
+            ? ColorHelper.FromArgb(255, 17, 21, 28)
+            : ColorHelper.FromArgb(255, 243, 246, 250));
+
         try
         {
             RootGrid.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
@@ -142,6 +148,7 @@ public sealed partial class MainWindow : Window
         {
             StartupDiagnostics.Write("Requested theme could not be applied; falling back to Light.", ex);
             _isDarkTheme = false;
+            RootGrid.Background = new SolidColorBrush(ColorHelper.FromArgb(255, 243, 246, 250));
             try
             {
                 RootGrid.RequestedTheme = ElementTheme.Light;
