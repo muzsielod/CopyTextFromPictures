@@ -447,34 +447,44 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            StatusText.Text = "Select a screen region. Press Esc to cancel.";
+            StartupDiagnostics.Write("Capture requested.");
+            StatusText.Text = "Preparing screen selection…";
 
             // Hide the app before the selection overlay is shown so it cannot
             // obscure or become part of the selected desktop image.
             NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwHide);
             mainWindowHidden = true;
-            await Task.Delay(200);
+            await Task.Delay(250);
+            StartupDiagnostics.Write("Main window hidden; opening the independent selection overlay.");
 
             var selectedRegion = await RegionSelectionOverlay.SelectAsync();
 
             if (selectedRegion is null)
             {
+                StartupDiagnostics.Write("Screen selection cancelled.");
                 StatusText.Text = "Capture cancelled.";
                 return;
             }
 
+            StartupDiagnostics.Write(
+                $"Screen region selected: X={selectedRegion.Value.X}, Y={selectedRegion.Value.Y}, " +
+                $"Width={selectedRegion.Value.Width}, Height={selectedRegion.Value.Height}.");
+
             // Capture the desktop while the app is still hidden. Restore the
             // main window only after the selected pixels have been copied.
             var png = ScreenCaptureService.CapturePng(selectedRegion.Value);
+            StartupDiagnostics.Write($"Screen region captured ({png.Length:N0} PNG bytes).");
             NativeMethods.ShowWindow(_windowHandle, NativeMethods.SwRestore);
             NativeMethods.SetForegroundWindow(_windowHandle);
             mainWindowHidden = false;
 
             StatusText.Text = "Reading text…";
+            StartupDiagnostics.Write("Starting local Windows OCR.");
             var recognizedText = await OcrService.RecognizePngAsync(png, _selectedLanguageTag);
 
             if (string.IsNullOrWhiteSpace(recognizedText))
             {
+                StartupDiagnostics.Write("OCR completed without recognizable text.");
                 StatusText.Text = "No readable text was detected. Try a tighter selection with larger, sharper text.";
                 return;
             }
@@ -490,9 +500,11 @@ public sealed partial class MainWindow : Window
 
             var wordCount = recognizedText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
             StatusText.Text = $"Copied {wordCount:N0} words to the clipboard.";
+            StartupDiagnostics.Write($"OCR completed successfully ({wordCount:N0} words copied).");
         }
         catch (Exception ex)
         {
+            StartupDiagnostics.Write("Screen capture or OCR failed.", ex);
             StatusText.Text = $"Could not extract text: {ex.Message}";
         }
         finally
