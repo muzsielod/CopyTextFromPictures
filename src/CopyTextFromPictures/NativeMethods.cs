@@ -69,6 +69,18 @@ internal static class NativeMethods
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct Message
+    {
+        public IntPtr hWnd;
+        public uint message;
+        public UIntPtr wParam;
+        public IntPtr lParam;
+        public uint time;
+        public Point pt;
+        public uint lPrivate;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct Rect
     {
         public int Left;
@@ -201,6 +213,19 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern int FillRect(IntPtr hdc, ref Rect rect, IntPtr brush);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern int GetMessage(out Message message, IntPtr window, uint minimumMessage, uint maximumMessage);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool TranslateMessage(ref Message message);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr DispatchMessage(ref Message message);
+
+    [DllImport("user32.dll")]
+    internal static extern void PostQuitMessage(int exitCode);
 
     internal static uint Rgb(byte red, byte green, byte blue) =>
         (uint)(red | (green << 8) | (blue << 16));
